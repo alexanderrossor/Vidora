@@ -1,0 +1,301 @@
+<resources>
+    <string name="app_name">Vidora</string>
+    <string name="app_tagline">Biblioteca de video sin conexión para fuentes autorizadas</string>
+
+    <!-- Navigation -->
+    <string name="nav_download">Descargar</string>
+    <string name="nav_clips">Clips IA</string>
+    <string name="nav_queue">Cola</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <!-- Download / Home Screen -->
+    <string name="home_headline">Descarga videos autorizados</string>
+    <string name="home_subtitle">Pega un enlace directo de video o conecta tu servidor backend autorizado para ver sin conexión.</string>
+    <string name="url_input_label">Enlace de video autorizado</string>
+    <string name="url_input_placeholder">https://ejemplo.org/video.mp4</string>
+    <string name="btn_paste">Pegar</string>
+    <string name="btn_clear">Limpiar enlace</string>
+    <string name="btn_inspect">Analizar enlace</string>
+    <string name="inspecting_link">Analizando metadatos de la fuente…</string>
+    <string name="clipboard_empty">El portapapeles está vacío</string>
+    <string name="clipboard_pasted">Enlace pegado desde el portapapeles</string>
+
+    <!-- Preview & Quality Selection -->
+    <string name="preview_section_title">Vista previa del video</string>
+    <string name="preview_resolution_title">Seleccionar resolución</string>
+    <string name="preview_resolution_available">Disponible</string>
+    <string name="preview_resolution_unavailable">No disponible</string>
+    <string name="preview_size_unknown">Tamaño desconocido</string>
+    <string name="preview_source_direct">Flujo directo autorizado</string>
+    <string name="preview_source_backend">Servidor backend autorizado</string>
+    <string name="btn_start_download">Descargar en %1$s</string>
+    <string name="download_enqueued">Descarga iniciada en segundo plano</string>
+    <string name="active_downloads_preview">Descargas activas</string>
+    <string name="view_all_queue">Ver todo</string>
+
+    <!-- Errors & Validation -->
+    <string name="error_invalid_url">Ingresa una URL HTTPS o HTTP válida de video.</string>
+    <string name="error_unsafe_url">Los esquemas no admitidos o direcciones locales/privadas están bloqueados por seguridad.</string>
+    <string name="error_html_needs_backend">Este enlace apunta a una página web y no a un archivo de video directo. Configura tu servidor backend autorizado en Ajustes para procesar enlaces de portales.</string>
+    <string name="error_network_generic">No se pudo analizar el enlace: %1$s</string>
+    <string name="btn_configure_backend">Configurar servidor</string>
+
+    <!-- Queue / Downloads Screen -->
+    <string name="queue_title">Descargas</string>
+    <string name="queue_empty_title">No hay descargas activas</string>
+    <string name="queue_empty_subtitle">Aquí aparecerán las descargas en segundo plano con progreso, velocidad y tamaño en tiempo real.</string>
+    <string name="status_queued">En cola</string>
+    <string name="status_downloading">Descargando</string>
+    <string name="status_paused">Pausada</string>
+    <string name="status_completed">Completada</string>
+    <string name="status_failed">Error</string>
+    <string name="status_cancelled">Cancelada</string>
+    <string name="action_pause">Pausar</string>
+    <string name="action_resume">Reanudar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_remove">Quitar</string>
+    <string name="action_open_player">Reproducir</string>
+    <string name="filter_active">Activas</string>
+    <string name="filter_all">Todas</string>
+    <string name="eta_remaining">~%1$s restantes</string>
+
+    <!-- Library Screen -->
+    <string name="library_title">Biblioteca sin conexión</string>
+    <string name="library_search_placeholder">Buscar videos guardados…</string>
+    <string name="library_storage_summary">%1$d videos · %2$s almacenados</string>
+    <string name="library_empty_title">Tu biblioteca sin conexión está vacía</string>
+    <string name="library_empty_subtitle">Descarga videos de fuentes autorizadas para reproducirlos en cualquier momento sin internet.</string>
+    <string name="library_go_download">Ir a Descargar</string>
+    <string name="library_no_search_results">No hay videos que coincidan con \"%1$s\"</string>
+    <string name="action_share">Compartir</string>
+    <string name="action_rename">Renombrar</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_more_options">Más opciones</string>
+    <string name="dialog_rename_title">Renombrar video</string>
+    <string name="dialog_rename_label">Nuevo nombre</string>
+    <string name="dialog_rename_error">Ingresa un nombre válido sin caracteres de ruta.</string>
+    <string name="dialog_delete_title">¿Eliminar video?</string>
+    <string name="dialog_delete_message">\"%1$s\" se eliminará permanentemente del almacenamiento del dispositivo y de tu biblioteca.</string>
+    <string name="btn_save">Guardar</string>
+    <string name="btn_cancel_dialog">Cancelar</string>
+    <string name="btn_confirm_delete">Eliminar</string>
+    <string name="share_chooser_title">Compartir video mediante</string>
+    <string name="error_share_unavailable">No se encontró el archivo de video en el dispositivo.</string>
+    <string name="rename_success">Video renombrado</string>
+    <string name="delete_success">Video eliminado</string>
+
+    <!-- Player Screen -->
+    <string name="player_back">Volver</string>
+    <string name="player_play">Reproducir</string>
+    <string name="player_pause">Pausar</string>
+    <string name="player_rewind">Retroceder 10 segundos</string>
+    <string name="player_forward">Adelantar 10 segundos</string>
+    <string name="player_fullscreen_enter">Pantalla completa</string>
+    <string name="player_fullscreen_exit">Salir de pantalla completa</string>
+    <string name="player_mute">Silenciar</string>
+    <string name="player_unmute">Activar sonido</string>
+    <string name="player_speed">Velocidad de reproducción</string>
+    <string name="player_error_file_missing">El archivo de video no está disponible sin conexión. Es posible que haya sido movido o eliminado.</string>
+    <string name="player_offline_badge">SIN CONEXIÓN</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_section_appearance">Apariencia e idioma</string>
+    <string name="settings_theme_label">Tema</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_system">Sistema</string>
+    <string name="settings_language_label">Idioma</string>
+    <string name="language_spanish">Español</string>
+    <string name="language_english">English</string>
+
+    <string name="settings_section_downloads">Descargas y almacenamiento</string>
+    <string name="settings_wifi_only_title">Descargar solo con Wi-Fi</string>
+    <string name="settings_wifi_only_subtitle">Evita descargas en segundo plano al usar datos móviles</string>
+    <string name="settings_storage_title">Ubicación de guardado</string>
+    <string name="settings_storage_mediastore">Movies/Vidora (Android MediaStore · sin permisos amplios)</string>
+    <string name="settings_storage_legacy">Carpeta Movies de la app (almacenamiento seguro)</string>
+
+    <string name="settings_section_backend">Servidor backend autorizado</string>
+    <string name="settings_backend_description">Conecta tu propia API autorizada para procesar enlaces y obtener resoluciones disponibles (360p–1080p) de fuentes con licencia.</string>
+    <string name="settings_backend_url_label">URL base del servidor (HTTPS)</string>
+    <string name="settings_backend_url_placeholder">https://api.tudominio.com/</string>
+    <string name="settings_backend_token_label">Token Bearer (opcional)</string>
+    <string name="settings_backend_token_placeholder">Guardado localmente, nunca registrado</string>
+    <string name="settings_backend_save">Guardar servidor</string>
+    <string name="settings_backend_test">Probar conexión</string>
+    <string name="settings_backend_clear">Desconectar</string>
+    <string name="settings_backend_saved">Configuración del servidor guardada</string>
+    <string name="settings_backend_invalid_url">La URL del backend debe usar HTTPS y un host válido.</string>
+    <string name="settings_backend_testing">Probando conexión…</string>
+    <string name="settings_backend_connected">Conectado (%1$d ms)</string>
+    <string name="settings_backend_failed">Error de conexión: %1$s</string>
+    <string name="settings_backend_contract_title">Contrato API esperado</string>
+    <string name="settings_backend_contract_body">GET /api/v1/health → 200 OK\nPOST /api/v1/resolve { \"url\": \"…\" } → title, thumbnailUrl, durationSeconds, formats[quality, downloadUrl, fileSizeBytes, mimeType]</string>
+
+    <string name="settings_section_legal">Derechos de autor y cumplimiento</string>
+    <string name="legal_notice_title">Solo fuentes autorizadas</string>
+    <string name="legal_notice_body">Vidora está diseñada exclusivamente para descargar videos de tu propiedad, con autorización explícita o bajo licencias abiertas (como Creative Commons o Dominio Público). Respeta los derechos de autor y los términos de cada servicio.</string>
+    <string name="legal_privacy_title">Privacidad y políticas de Google Play</string>
+    <string name="legal_privacy_body">Todos los metadatos y archivos descargados permanecen localmente en tu dispositivo mediante Room y MediaStore. No se solicitan permisos amplios de almacenamiento ni se realiza rastreo.</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">Descargas de video</string>
+    <string name="notification_channel_desc">Muestra el progreso en tiempo real de las descargas en segundo plano</string>
+    <string name="notification_downloading_title">Descargando %1$s</string>
+    <string name="notification_downloading_text">%1$d%% · %2$s</string>
+    <string name="notification_completed_title">Descarga completada</string>
+    <string name="notification_failed_title">Error en la descarga</string>
+
+    <!-- Accessibility -->
+    <string name="cd_vidora_logo">Logotipo de Vidora</string>
+    <string name="cd_video_thumbnail">Miniatura del video</string>
+    <string name="cd_theme_toggle">Cambiar entre modo oscuro y claro</string>
+    <string name="cd_hero_illustration">Ilustración de biblioteca sin conexión de Vidora</string>
+
+    <!-- Authentication -->
+    <string name="auth_welcome_title">Inicia sesión en Vidora</string>
+    <string name="auth_welcome_subtitle">Descarga videos autorizados, captura momentos virales con instrucciones de IA y publica directamente en TikTok, Instagram y Facebook.</string>
+    <string name="auth_firebase_badge">Firebase Auth · Conectado</string>
+    <string name="auth_card_title">Accede a tu cuenta</string>
+    <string name="auth_card_subtitle">Sincroniza tus presets de clips IA, momentos detectados y permisos sociales.</string>
+    <string name="auth_feature_clips">Captura de clips virales IA con tus propias reglas</string>
+    <string name="auth_feature_social">Publicación directa en TikTok, Instagram y Facebook</string>
+    <string name="auth_feature_cloud">Sincronización en la nube de presets y permisos sociales</string>
+    <string name="auth_btn_google">Continuar con Google</string>
+    <string name="auth_signing_in">Iniciando sesión con Google…</string>
+    <string name="auth_error_cancelled">Inicio de sesión cancelado. Toca Continuar con Google para intentarlo de nuevo.</string>
+    <string name="auth_error_generic">No se pudo iniciar sesión: %1$s</string>
+    <string name="auth_divider_or">o</string>
+    <string name="auth_other_providers_title">Correo y contraseña</string>
+    <string name="auth_provider_console_badge">Requiere consola</string>
+    <string name="auth_other_providers_body">Google Sign-In ya está activo y conectado con Firebase Auth. El acceso con Correo y contraseña no se aprovisiona automáticamente aquí: actívalo manualmente en Firebase Console → Authentication → Sign-in method.</string>
+    <string name="auth_btn_open_console">Abrir Firebase Console</string>
+    <string name="auth_error_open_console">No se pudo abrir el navegador para acceder a Firebase Console.</string>
+    <string name="auth_privacy_note">Protegido con Firebase Authentication y Android Credential Manager.</string>
+
+    <!-- AI Clip Studio -->
+    <string name="clips_title">Estudio de Clips IA</string>
+    <string name="clips_subtitle">Dale instrucciones a Vidora para detectar momentos graciosos, polémicas, discusiones y ganchos virales.</string>
+    <string name="clips_select_video_title">1. Video de origen</string>
+    <string name="clips_pick_from_library">De tu biblioteca</string>
+    <string name="clips_pick_from_device">Video del dispositivo</string>
+    <string name="clips_no_video_selected">Elige un video descargado de tu biblioteca o selecciona cualquier video de tu dispositivo.</string>
+    <string name="clips_selected_video_badge">Listo</string>
+    <string name="clips_instructions_title">2. Instrucciones de captura viral</string>
+    <string name="clips_preset_funny">Momentos graciosos</string>
+    <string name="clips_preset_funny_prompt">Captúrame los momentos más graciosos, reacciones inesperadas, remates cómicos y gestos divertidos con alto potencial viral.</string>
+    <string name="clips_preset_drama">Polémicas y discusiones</string>
+    <string name="clips_preset_drama_prompt">Prioriza polémicas, discusiones intensas, enfrentamientos, debates tensos y declaraciones fuertes que generen muchos comentarios.</string>
+    <string name="clips_preset_viral">Momento viral esencial</string>
+    <string name="clips_preset_viral_prompt">Captura el momento esencial para viralizar este video con un gancho fuerte en los primeros 3 segundos, clímax emocional y cierre limpio para Facebook, Instagram y TikTok.</string>
+    <string name="clips_instruction_label">Instrucciones personalizadas de captura</string>
+    <string name="clips_instruction_placeholder">Ejemplo: Captúrame momentos graciosos, prioriza polémicas, discusiones, enfrentamientos y el momento esencial para viralizar…</string>
+    <string name="clips_target_platform_label">Red social objetivo</string>
+    <string name="clips_platform_all">Todas</string>
+    <string name="clips_platform_tiktok">TikTok</string>
+    <string name="clips_platform_instagram">Instagram</string>
+    <string name="clips_platform_facebook">Facebook</string>
+    <string name="clips_duration_label">Duración objetivo del clip</string>
+    <string name="clips_duration_seconds">%1$ds</string>
+    <string name="clips_save_preset">Guardar preset</string>
+    <string name="clips_saved_presets_title">Presets guardados</string>
+    <string name="clips_dialog_preset_title">Guardar preset de instrucciones</string>
+    <string name="clips_dialog_preset_name">Nombre del preset</string>
+    <string name="clips_dialog_preset_placeholder">ej. Polémicas de Podcast</string>
+    <string name="clips_preset_saved">Preset de instrucciones guardado</string>
+    <string name="clips_preset_deleted">Preset eliminado</string>
+    <string name="clips_btn_analyze">Capturar clips virales con IA</string>
+    <string name="clips_analyzing">Analizando fotogramas del video con IA…</string>
+    <string name="clips_detected_title">Clips virales detectados (%1$d)</string>
+    <string name="clips_empty_results">Los clips virales detectados por IA se guardarán aquí para recortarlos en MP4, guardarlos en tu biblioteca y subirlos a redes sociales.</string>
+    <string name="clips_viral_score">Viral %1$d%%</string>
+    <string name="clips_time_range">%1$s – %2$s</string>
+    <string name="clips_btn_export">Exportar MP4</string>
+    <string name="clips_exporting">Recortando…</string>
+    <string name="clips_exported_badge">Exportado</string>
+    <string name="clips_btn_publish">Publicar</string>
+    <string name="clips_export_success">Clip viral exportado a tu biblioteca de Vidora</string>
+    <string name="clips_export_needs_source">Selecciona primero el video de origen arriba para recortar y exportar este clip.</string>
+    <string name="clips_error_instruction_short">Escribe al menos 5 caracteres en tus instrucciones de captura.</string>
+    <string name="clips_error_no_video">Selecciona primero un video de origen.</string>
+    <string name="clips_error_ai_failed">Error en el análisis de IA: %1$s</string>
+    <string name="clips_error_export_failed">No se pudo recortar el clip: %1$s</string>
+    <string name="clips_library_picker_title">Elegir de la biblioteca sin conexión</string>
+    <string name="clips_library_picker_empty">Aún no tienes videos descargados en tu biblioteca. Toca Video del dispositivo para elegir uno de tu galería.</string>
+    <string name="clips_delete_clip">Eliminar clip</string>
+    <string name="clips_clip_deleted">Clip eliminado</string>
+    <string name="action_create_ai_clips">Clips virales IA</string>
+    <string name="action_publish_social">Publicar en redes</string>
+
+    <!-- Social Publishing Hub -->
+    <string name="social_sheet_title">Publicar desde Vidora</string>
+    <string name="social_sheet_subtitle">Autoriza cada red social abajo y envía tu video directamente a TikTok, Instagram o Facebook con tu descripción viral.</string>
+    <string name="social_caption_label">Descripción viral y hashtags</string>
+    <string name="social_caption_placeholder">Agrega un gancho viral y hashtags…</string>
+    <string name="social_auto_copy_title">Copiar texto y hashtags automáticamente</string>
+    <string name="social_auto_copy_subtitle">Copia la descripción al portapapeles justo antes de abrir la red social</string>
+    <string name="social_permissions_title">Permisos de publicación social</string>
+    <string name="social_permission_granted">Autorizado</string>
+    <string name="social_permission_required">Sin permiso</string>
+    <string name="social_app_installed">Instalada</string>
+    <string name="social_app_not_installed">Selector del sistema</string>
+    <string name="social_publish_tiktok">Subir a TikTok</string>
+    <string name="social_publish_instagram_reels">Instagram Reels / Feed</string>
+    <string name="social_publish_instagram_story">Historia de Instagram</string>
+    <string name="social_publish_facebook">Subir a Facebook</string>
+    <string name="social_publish_other">Más apps (Compartir del sistema)</string>
+    <string name="social_launched_app">Abriendo %1$s…</string>
+    <string name="social_launched_copied">Descripción copiada · Abriendo %1$s…</string>
+    <string name="social_launched_fallback">%1$s no instalada · Abriendo menú de compartir de Android</string>
+    <string name="social_permission_blocked">Activa primero el permiso de publicación para %1$s.</string>
+    <string name="social_permission_updated">Permisos de publicación guardados</string>
+
+    <!-- Account & Social Settings -->
+    <string name="settings_section_account">Cuenta y sincronización en la nube</string>
+    <string name="settings_account_signed_in_google">Sesión iniciada con Google</string>
+    <string name="settings_btn_sign_out">Cerrar sesión</string>
+    <string name="settings_section_social">Permisos de publicación en redes</string>
+    <string name="settings_social_description">Controla qué redes sociales tienen permiso para recibir videos y clips virales directamente desde Vidora.</string>
+    <string name="settings_allow_tiktok">Permitir subir a TikTok</string>
+    <string name="settings_allow_instagram">Permitir subir a Instagram</string>
+    <string name="settings_allow_facebook">Permitir subir a Facebook</string>
+
+    <!-- Local Room Library Metadata -->
+    <string name="library_filter_all_resolutions">Todas</string>
+    <string name="action_file_details">Detalles del archivo</string>
+    <string name="dialog_details_title">Metadatos del video</string>
+    <string name="detail_label_title">Título</string>
+    <string name="detail_label_resolution">Resolución</string>
+    <string name="detail_label_download_date">Fecha de descarga</string>
+    <string name="detail_label_file_path">Ruta del archivo</string>
+    <string name="detail_label_file_size">Tamaño</string>
+    <string name="detail_label_duration">Duración</string>
+    <string name="detail_close">Cerrar</string>
+
+    <!-- Connected Social Accounts & Direct Upload -->
+    <string name="social_accounts_section_title">Cuentas conectadas (Facebook, Instagram y TikTok)</string>
+    <string name="social_accounts_section_desc">Conecta tus cuentas de Facebook, Instagram o TikTok mediante OAuth2 oficial para subir videos directamente a la cuenta seleccionada.</string>
+    <string name="social_account_connect">Conectar</string>
+    <string name="social_account_add_another">Conectar %1$s</string>
+    <string name="social_account_disconnect">Desconectar</string>
+    <string name="social_account_selected_badge">Seleccionada</string>
+    <string name="social_account_connected_badge">Conectada</string>
+    <string name="social_account_not_connected">Sin conectar</string>
+    <string name="social_account_secrets_needed">Configura %1$s en el panel Secrets de AI Studio para activar OAuth de %2$s.</string>
+    <string name="social_account_oauth_browser_opened">Abriendo autorización de %1$s en tu navegador…</string>
+    <string name="social_account_connected_success">%1$s conectada (%2$d cuenta lista)</string>
+    <string name="social_account_disconnected">Cuenta desconectada</string>
+    <string name="social_account_oauth_error">No se pudo conectar la cuenta: %1$s</string>
+    <string name="social_oauth_setup_title">URIs de redirección OAuth2 y credenciales</string>
+    <string name="social_oauth_setup_body">Registra estas URIs en Meta Developers y TikTok Developers, y agrega META_APP_ID, META_APP_SECRET, TIKTOK_CLIENT_KEY y TIKTOK_CLIENT_SECRET en el panel Secrets de AI Studio:\n• Facebook: vidora://oauth/callback/facebook\n• Instagram: vidora://oauth/callback/instagram\n• TikTok: vidora://oauth/callback/tiktok</string>
+    <string name="social_direct_upload_title">Subida directa a la cuenta seleccionada</string>
+    <string name="social_direct_upload_empty">Aún no hay cuentas conectadas. Conecta Facebook, Instagram o TikTok abajo para subir directamente, o usa la publicación rápida vía app.</string>
+    <string name="social_direct_upload_btn">Subir a %1$s (%2$s)</string>
+    <string name="social_direct_uploading">Subiendo a %1$s… %2$d%%</string>
+    <string name="social_direct_upload_success">Video subido a %1$s (%2$s)</string>
+    <string name="social_direct_upload_error">Error al subir: %1$s</string>
+    <string name="social_quick_share_title">Publicación rápida vía app instalada</string>
+</resources>

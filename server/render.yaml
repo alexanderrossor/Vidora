@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: vidora-extractor-backend
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r server/requirements.txt
+    startCommand: uvicorn server.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.4
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer stylized geometric V arms (centered strictly inside the 66dp safe zone: x=21..87, y=21..87) -->
+    <!-- Left V arm main body -->
+    <path
+        android:fillColor="#28E6B5"
+        android:pathData="M24,28 L38,28 L54,67 L70,28 L84,28 L54,82 Z" />
+
+    <!-- Left V arm light mint faceted highlight -->
+    <path
+        android:fillColor="#9AFCE3"
+        android:pathData="M24,28 L38,28 L46,48 L40,48 L33,33 L24,28 Z" />
+
+    <!-- Dark inner cutout separating the download arrow cleanly -->
+    <path
+        android:fillColor="#111C30"
+        android:pathData="M41.5,48 L66.5,48 L54,69 Z" />
+
+    <!-- Integrated downward download arrow (right half vibrant mint) -->
+    <path
+        android:fillColor="#28E6B5"
+        android:pathData="M54,28 L58.5,28 L58.5,51 L63.5,51 L54,65 Z" />
+
+    <!-- Integrated downward download arrow (left half bright mint highlight) -->
+    <path
+        android:fillColor="#9AFCE3"
+        android:pathData="M49.5,28 L54,28 L54,65 L44.5,51 L49.5,51 Z" />
+</vector>

@@ -1,0 +1,192 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.allowTikTokShare is bool &&
+             data.allowInstagramShare is bool &&
+             data.allowFacebookShare is bool &&
+             data.autoCopyCaption is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClipPreset(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.instruction is string && data.instruction.size() >= 5 && data.instruction.size() <= 600 &&
+             data.targetPlatform in ['tiktok', 'instagram', 'facebook', 'all'] &&
+             data.clipDurationSeconds is int && data.clipDurationSeconds >= 5 && data.clipDurationSeconds <= 180 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidViralClip(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.videoTitle is string && data.videoTitle.size() >= 1 && data.videoTitle.size() <= 140 &&
+             data.clipTitle is string && data.clipTitle.size() >= 1 && data.clipTitle.size() <= 120 &&
+             data.instructionUsed is string && data.instructionUsed.size() >= 1 && data.instructionUsed.size() <= 600 &&
+             data.startSeconds is int && data.startSeconds >= 0 && data.startSeconds <= 86400 &&
+             data.endSeconds is int && data.endSeconds > data.startSeconds && data.endSeconds <= 86400 &&
+             data.viralScore is int && data.viralScore >= 0 && data.viralScore <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+             data.hookCaption is string && data.hookCaption.size() <= 500 &&
+             data.hashtags is list && data.hashtags.size() <= 15 &&
+             (data.hashtags.size() == 0 || data.hashtags[0] is string) &&
+             data.recommendedPlatform in ['tiktok', 'instagram', 'facebook'] &&
+             data.exported is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. Per-user profile & social sharing permissions (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'allowTikTokShare',
+                         'allowInstagramShare', 'allowFacebookShare',
+                         'autoCopyCaption', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl',
+                         'allowTikTokShare', 'allowInstagramShare', 'allowFacebookShare',
+                         'autoCopyCaption', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'email', 'photoUrl', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'allowTikTokShare', 'allowInstagramShare',
+                           'allowFacebookShare', 'autoCopyCaption', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Saved AI clip capture instruction presets
+      match /clipPresets/{presetId} {
+        allow get: if isOwner(userId) && isValidId(presetId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(presetId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'instruction',
+                           'targetPlatform', 'clipDurationSeconds',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'instruction',
+                           'targetPlatform', 'clipDurationSeconds',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidClipPreset(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(presetId) &&
+                         isValidClipPreset(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'instruction', 'targetPlatform',
+                           'clipDurationSeconds', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(presetId);
+      }
+
+      // 3. AI-detected viral clip moments
+      match /viralClips/{clipId} {
+        allow get: if isOwner(userId) && isValidId(clipId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(clipId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'videoTitle', 'clipTitle', 'instructionUsed',
+                           'startSeconds', 'endSeconds', 'viralScore', 'category',
+                           'reason', 'hookCaption', 'hashtags', 'recommendedPlatform',
+                           'exported', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'videoTitle', 'clipTitle', 'instructionUsed',
+                           'startSeconds', 'endSeconds', 'viralScore', 'category',
+                           'reason', 'hookCaption', 'hashtags', 'recommendedPlatform',
+                           'exported', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidViralClip(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(clipId) &&
+                         isValidViralClip(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'exported', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'clipTitle', 'hookCaption', 'hashtags',
+                             'recommendedPlatform', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(clipId);
+      }
+    }
+  }
+}

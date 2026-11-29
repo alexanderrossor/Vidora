@@ -1,0 +1,6 @@
+{
+  "name": "Vidora",
+  "description": "Aplicación Android nativa para descargar videos de fuentes autorizadas en múltiples resoluciones, gestionarlos localmente y reproducirlos sin conexión con Media3.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

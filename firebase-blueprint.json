@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Vidora user profile and social publishing permission preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in account settings."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional user email from Google Sign-In."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL."
+        },
+        "allowTikTokShare": {
+          "type": "boolean",
+          "description": "Whether the user granted Vidora permission to hand off clips to TikTok."
+        },
+        "allowInstagramShare": {
+          "type": "boolean",
+          "description": "Whether the user granted Vidora permission to hand off clips to Instagram."
+        },
+        "allowFacebookShare": {
+          "type": "boolean",
+          "description": "Whether the user granted Vidora permission to hand off clips to Facebook."
+        },
+        "autoCopyCaption": {
+          "type": "boolean",
+          "description": "Whether Vidora automatically copies viral captions before opening social apps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "allowTikTokShare",
+        "allowInstagramShare",
+        "allowFacebookShare",
+        "autoCopyCaption",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClipInstructionPreset": {
+      "title": "ClipInstructionPreset",
+      "description": "Saved user prompt instruction preset for AI viral clip detection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Short preset title."
+        },
+        "instruction": {
+          "type": "string",
+          "description": "Natural-language instructions guiding Gemini viral clip capture."
+        },
+        "targetPlatform": {
+          "type": "string",
+          "enum": ["tiktok", "instagram", "facebook", "all"],
+          "description": "Preferred target social platform."
+        },
+        "clipDurationSeconds": {
+          "type": "integer",
+          "description": "Preferred clip length in seconds (5..180)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "instruction",
+        "targetPlatform",
+        "clipDurationSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedViralClip": {
+      "title": "SavedViralClip",
+      "description": "AI-detected viral video moment with timestamps, viral score, and social caption.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "videoTitle": {
+          "type": "string",
+          "description": "Source video title."
+        },
+        "clipTitle": {
+          "type": "string",
+          "description": "Suggested clip title."
+        },
+        "instructionUsed": {
+          "type": "string",
+          "description": "User clip capture instruction used to find this moment."
+        },
+        "startSeconds": {
+          "type": "integer",
+          "description": "Start offset in seconds."
+        },
+        "endSeconds": {
+          "type": "integer",
+          "description": "End offset in seconds."
+        },
+        "viralScore": {
+          "type": "integer",
+          "description": "Estimated viral score (0..100)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Moment category such as funny, controversy, debate, or viral_hook."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Explanation of why this clip matches the capture instructions."
+        },
+        "hookCaption": {
+          "type": "string",
+          "description": "Suggested social post caption."
+        },
+        "hashtags": {
+          "type": "array",
+          "description": "Up to 15 hashtags for publishing."
+        },
+        "recommendedPlatform": {
+          "type": "string",
+          "enum": ["tiktok", "instagram", "facebook"],
+          "description": "Best-fit social network."
+        },
+        "exported": {
+          "type": "boolean",
+          "description": "Whether this clip has been trimmed and exported to the device library."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "videoTitle",
+        "clipTitle",
+        "instructionUsed",
+        "startSeconds",
+        "endSeconds",
+        "viralScore",
+        "category",
+        "reason",
+        "hookCaption",
+        "hashtags",
+        "recommendedPlatform",
+        "exported",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user Vidora account profile and social sharing permission preferences."
+    },
+    "/users/{userId}/clipPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/ClipInstructionPreset" },
+      "description": "Per-user saved AI viral clip capture instruction presets."
+    },
+    "/users/{userId}/viralClips/{clipId}": {
+      "schema": { "$ref": "#/entities/SavedViralClip" },
+      "description": "Per-user AI-detected viral video moments ready to trim and publish."
+    }
+  }
+}
