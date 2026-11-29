@@ -307,17 +307,10 @@ def auth_meta_callback(
 @app.get("/meta/accounts")
 def meta_accounts(access_token: str = Query(...)):
     try:
-        accounts_url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/me/accounts"
-        resp = requests.get(accounts_url, params={
-            "access_token": access_token,
-            "fields": "id,name,access_token,picture{url},instagram_business_account{id,username,name,profile_picture_url}"
-        }, timeout=15)
-        data = resp.json()
-        if "error" in data:
-            raise HTTPException(status_code=400, detail=data["error"].get("message", "Failed to fetch accounts"))
-        return {"accounts": data.get("data", [])}
+        accounts = fetch_all_meta_accounts(access_token)
+        return {"accounts": accounts}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to fetch accounts safely")
 
 @app.post("/meta/facebook/publish")
 def meta_facebook_publish(req: MetaPublishRequest):
