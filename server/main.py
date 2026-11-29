@@ -26,6 +26,7 @@ app.add_middleware(
 META_APP_ID = os.getenv("META_APP_ID", "")
 META_APP_SECRET = os.getenv("META_APP_SECRET", "")
 META_LOGIN_CONFIG_ID = os.getenv("META_LOGIN_CONFIG_ID", "")
+META_REDIRECT_URI = os.getenv("META_REDIRECT_URI", "https://vidora-syco.onrender.com/auth/meta/callback")
 META_GRAPH_VERSION = "v21.0"
 
 class ExtractRequest(BaseModel):
@@ -213,52 +214,95 @@ def get_status():
 # ==================== META OAUTH & PUBLISHING ENDPOINTS ====================
 
 @app.get("/auth/meta")
-def auth_meta(redirect_uri: str = Query(..., description="OAuth redirect URI")):
+def auth_meta(redirect_uri: Optional[str] = Query(None, description="OAuth redirect URI")):
     if not META_APP_ID:
         raise HTTPException(status_code=400, detail="META_APP_ID not configured on backend server")
     
+    resolved_redirect = redirect_uri if redirect_uri else META_REDIRECT_URI
     scope = "pages_show_list,pages_manage_posts,pages_read_engagement,instagram_basic,instagram_content_publish"
-    auth_url = f"https://www.facebook.com/{META_GRAPH_VERSION}/dialog/oauth?client_id={META_APP_ID}&redirect_uri={redirect_uri}&scope={scope}&response_type=code"
+    auth_url = f"https://www.facebook.com/{META_GRAPH_VERSION}/dialog/oauth?client_id={META_APP_ID}&redirect_uri={resolved_redirect}&scope={scope}&response_type=code"
     if META_LOGIN_CONFIG_ID:
         auth_url += f"&config_id={META_LOGIN_CONFIG_ID}"
     return {"auth_url": auth_url}
 
-@app.get("/auth/meta/callback")
-def auth_meta_callback(code: str = Query(...), redirect_uri: str = Query(...)):
+@app.get("/auth/meta/callback", response_class=HTMLResponse)
+def auth_meta_callback(
+    code: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
+    error: Optional[str] = Query(None),
+    error_description: Optional[str] = Query(None)
+):
+    if error or not code:
+        err_msg = error_description or error or "Authorization was cancelled or failed."
+        return f"""
+        <html>
+        <head><title>Vidora - Authentication Failed</title></head>
+        <body style="font-family: Arial, sans-serif; text-align: center; padding: 50px; background: #0f172a; color: #f8fafc;">
+            <div style="max-width: 450px; margin: 0 auto; background: #1e293b; padding: 30px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+                <h2 style="color: #ef4444;">Authorization Cancelled</h2>
+                <p style="color: #94a3b8;">{err_msg}</p>
+                <p style="margin-top: 20px; font-size: 14px; color: #64748b;">You can close this window and return to the Vidora app.</p>
+            </div>
+        </body>
+        </html>
+        """
+
     if not META_APP_ID or not META_APP_SECRET:
         raise HTTPException(status_code=400, detail="Meta credentials not configured on backend")
-    
+
     token_url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/oauth/access_token"
     params = {
         "client_id": META_APP_ID,
         "client_secret": META_APP_SECRET,
-        "redirect_uri": redirect_uri,
+        "redirect_uri": META_REDIRECT_URI,
         "code": code
     }
-    
+
     try:
         resp = requests.get(token_url, params=params, timeout=15)
         data = resp.json()
         if "access_token" not in data:
-            raise HTTPException(status_code=400, detail=data.get("error", {}).get("message", "Token exchange failed"))
-        
+            err_detail = data.get("error", {}).get("message", "Token exchange failed")
+            raise HTTPException(status_code=400, detail=err_detail)
+
         user_access_token = data["access_token"]
-        
-        # Fetch accounts
+
         accounts_url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/me/accounts"
         acc_resp = requests.get(accounts_url, params={
             "access_token": user_access_token,
             "fields": "id,name,access_token,picture{url},instagram_business_account{id,username,name,profile_picture_url}"
         }, timeout=15)
         acc_data = acc_resp.json()
-        
-        return {
-            "status": "success",
-            "access_token": user_access_token,
-            "accounts": acc_data.get("data", [])
-        }
+        accounts_count = len(acc_data.get("data", []))
+
+        return f"""
+        <html>
+        <head><title>Vidora - Connected Successfully</title></head>
+        <body style="font-family: Arial, sans-serif; text-align: center; padding: 50px; background: #0f172a; color: #f8fafc;">
+            <div style="max-width: 480px; margin: 0 auto; background: #1e293b; padding: 35px; border-radius: 20px; box-shadow: 0 4px 25px rgba(0,0,0,0.4);">
+                <div style="font-size: 48px; margin-bottom: 10px;">🎉</div>
+                <h2 style="color: #28e6b5; margin-bottom: 10px;">Facebook & Instagram Connected!</h2>
+                <p style="color: #94a3b8; font-size: 15px;">Successfully linked authorized pages and accounts ({accounts_count} found).</p>
+                <div style="margin-top: 25px; padding: 14px; background: #0f172a; border-radius: 12px; color: #38bdf8; font-size: 14px; font-weight: bold;">
+                    You can now return to the Vidora app to publish videos and Reels.
+                </div>
+            </div>
+        </body>
+        </html>
+        """
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"OAuth callback error: {str(e)}")
+        return f"""
+        <html>
+        <head><title>Vidora - Error</title></head>
+        <body style="font-family: Arial, sans-serif; text-align: center; padding: 50px; background: #0f172a; color: #f8fafc;">
+            <div style="max-width: 450px; margin: 0 auto; background: #1e293b; padding: 30px; border-radius: 16px;">
+                <h2 style="color: #ef4444;">Connection Error</h2>
+                <p style="color: #94a3b8;">{str(e)}</p>
+                <p style="margin-top: 20px; font-size: 14px; color: #64748b;">Please return to Vidora and try again.</p>
+            </div>
+        </body>
+        </html>
+        """
 
 @app.get("/meta/accounts")
 def meta_accounts(access_token: str = Query(...)):
