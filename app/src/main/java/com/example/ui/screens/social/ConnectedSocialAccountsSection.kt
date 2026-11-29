@@ -23,14 +23,21 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -57,6 +66,7 @@ import com.example.data.social.SocialAccountPlatform
 import com.example.data.social.SocialOAuthLaunchResult
 import com.example.data.social.SocialPublisher
 import com.example.ui.theme.LocalVidoraColors
+import kotlinx.coroutines.launch
 
 fun socialPlatformAccent(platform: SocialAccountPlatform): Color = when (platform) {
     SocialAccountPlatform.FACEBOOK -> Color(0xFF1877F2)
@@ -83,10 +93,17 @@ fun ConnectedSocialAccountsPanel(
 ) {
     val context = LocalContext.current
     val extColors = LocalVidoraColors.current
+    val coroutineScope = rememberCoroutineScope()
+
     var showSetupGuide by remember { mutableStateOf(false) }
+    var showManualDialog by remember { mutableStateOf(false) }
+    var manualPlatform by remember { mutableStateOf(SocialAccountPlatform.FACEBOOK) }
+    var manualIdInput by remember { mutableStateOf("") }
+    var manualTokenInput by remember { mutableStateOf("") }
 
     val secretsNeededFormat = stringResource(R.string.social_account_secrets_needed)
     val browserOpenedFormat = stringResource(R.string.social_account_oauth_browser_opened)
+    val connectedSuccessFormat = stringResource(R.string.social_account_connected_success)
 
     val launchConnect: (SocialAccountPlatform) -> Unit = { platform ->
         when (val result = socialPublisher.oAuthManager.beginOAuthFlow(context, platform)) {
@@ -319,6 +336,25 @@ fun ConnectedSocialAccountsPanel(
             }
         }
 
+        // Secure Manual Link Button (passing ID & Token securely encrypted with Android Keystore)
+        FilledTonalButton(
+            onClick = { showManualDialog = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("manual_link_social_button"),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.social_account_manual_link))
+        }
+
         // Collapsible OAuth2 Redirect URI & Secrets setup details
         TextButton(
             onClick = { showSetupGuide = !showSetupGuide },
@@ -355,5 +391,73 @@ fun ConnectedSocialAccountsPanel(
                 )
             }
         }
+    }
+
+    if (showManualDialog) {
+        AlertDialog(
+            onDismissRequest = { showManualDialog = false },
+            title = { Text(stringResource(R.string.social_account_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Tus credenciales se cifran localmente mediante Android Keystore (AES-256-GCM) para protegerlas contra accesos no autorizados.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = manualIdInput,
+                        onValueChange = { manualIdInput = it },
+                        label = { Text(stringResource(R.string.social_account_id_label)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("manual_account_id_input"),
+                    )
+                    OutlinedTextField(
+                        value = manualTokenInput,
+                        onValueChange = { manualTokenInput = it },
+                        label = { Text(stringResource(R.string.social_account_token_label)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("manual_account_token_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleanId = manualIdInput.trim()
+                        val cleanToken = manualTokenInput.trim()
+                        if (cleanId.isNotBlank() && cleanToken.isNotBlank()) {
+                            val account = ConnectedSocialAccount(
+                                id = "manual_${manualPlatform.id}_$cleanId",
+                                platform = manualPlatform,
+                                accountId = cleanId,
+                                displayName = "${manualPlatform.displayName} ($cleanId)",
+                                username = "@page_$cleanId",
+                                accountTypeLabel = "Secure Page",
+                                accessToken = cleanToken,
+                                connectedAtEpochMs = System.currentTimeMillis(),
+                            )
+                            coroutineScope.launch {
+                                socialPublisher.accountsRepository.upsertAccounts(listOf(account))
+                                showManualDialog = false
+                                manualIdInput = ""
+                                manualTokenInput = ""
+                                onFeedback(String.format(connectedSuccessFormat, manualPlatform.displayName, 1))
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("manual_account_save_button"),
+                ) {
+                    Text(stringResource(R.string.social_account_dialog_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualDialog = false }) {
+                    Text(stringResource(R.string.btn_cancel_dialog))
+                }
+            },
+        )
     }
 }

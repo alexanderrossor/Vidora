@@ -26,8 +26,8 @@ class BackendApiClient(
 ) {
     fun createService(baseUrl: String, authToken: String): BackendApiService {
         val clientBuilder = baseOkHttpClient.newBuilder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
+            .connectTimeout(45, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
 
         if (authToken.isNotBlank()) {
             clientBuilder.addInterceptor(

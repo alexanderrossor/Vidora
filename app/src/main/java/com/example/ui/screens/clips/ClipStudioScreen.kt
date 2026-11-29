@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Movie
@@ -275,6 +276,57 @@ fun ClipStudioScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                            }
+                        }
+
+                        // YouTube Link Input & Direct Load
+                        Spacer(modifier = Modifier.height(4.dp))
+                        OutlinedTextField(
+                            value = state.youtubeUrlInput,
+                            onValueChange = viewModel::onYoutubeUrlChanged,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("clips_youtube_url_input"),
+                            label = { Text(stringResource(R.string.clips_youtube_url_title)) },
+                            placeholder = { Text(stringResource(R.string.clips_youtube_url_placeholder)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.loadAndInspectYouTubeUrl(
+                                    url = state.youtubeUrlInput,
+                                    onLoaded = { onShowSnackbar("YouTube video loaded successfully for AI clips!") },
+                                    onError = { err -> onShowSnackbar(err) },
+                                )
+                            },
+                            enabled = !state.isInspectingUrl && state.youtubeUrlInput.isNotBlank(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("clips_load_youtube_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        ) {
+                            if (state.isInspectingUrl) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.clips_inspecting_url))
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.clips_btn_inspect_url))
                             }
                         }
                     }

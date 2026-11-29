@@ -14,6 +14,7 @@ import com.example.data.firebase.UserProfile
 import com.example.data.local.LocalStudioRepository
 import com.example.data.local.VideoDownloadEntity
 import com.example.data.repository.VidoraRepository
+import com.example.data.remote.LinkInspectionResult
 import com.example.data.storage.VideoClipTrimmer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +43,8 @@ data class ClipStudioUiState(
     val exportingClipId: String? = null,
     val errorMessage: String? = null,
     val exportedUrisByClipId: Map<String, Uri> = emptyMap(),
+    val youtubeUrlInput: String = "",
+    val isInspectingUrl: Boolean = false,
 )
 
 class ClipStudioViewModel(
@@ -138,6 +141,71 @@ class ClipStudioViewModel(
             }
             _uiState.update {
                 it.copy(selectedSource = source, errorMessage = null)
+            }
+        }
+    }
+
+    fun onYoutubeUrlChanged(url: String) {
+        _uiState.update { it.copy(youtubeUrlInput = url, errorMessage = null) }
+    }
+
+    fun loadAndInspectYouTubeUrl(url: String, onLoaded: () -> Unit, onError: (String) -> Unit) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) {
+            onError("Enter a valid YouTube or video URL.")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isInspectingUrl = true, errorMessage = null) }
+            try {
+                when (val result = vidoraRepository.inspectLink(trimmed)) {
+                    is LinkInspectionResult.Success -> {
+                        val preview = result.preview
+                        val bestQuality = preview.qualityOptions.firstOrNull { it.isAvailable }
+                        if (bestQuality == null || bestQuality.downloadUrl.isBlank()) {
+                            _uiState.update { it.copy(isInspectingUrl = false) }
+                            onError("No downloadable stream available for this video.")
+                            return@launch
+                        }
+                        val downloadId = vidoraRepository.startDownload(preview, bestQuality)
+                        val streamUri = Uri.parse(bestQuality.downloadUrl)
+                        val source = SelectedClipSource(
+                            uri = streamUri,
+                            title = preview.title,
+                            mimeType = bestQuality.mimeType,
+                            durationMs = preview.durationMs,
+                            libraryVideoId = downloadId,
+                        )
+                        _uiState.update {
+                            it.copy(
+                                selectedSource = source,
+                                isInspectingUrl = false,
+                                youtubeUrlInput = "",
+                                errorMessage = null,
+                            )
+                        }
+                        onLoaded()
+                    }
+                    is LinkInspectionResult.InvalidUrl -> {
+                        _uiState.update { it.copy(isInspectingUrl = false) }
+                        onError("Invalid video URL syntax.")
+                    }
+                    is LinkInspectionResult.UnsafeUrl -> {
+                        _uiState.update { it.copy(isInspectingUrl = false) }
+                        onError("Unsafe or restricted URL scheme.")
+                    }
+                    is LinkInspectionResult.NeedsBackendResolver -> {
+                        _uiState.update { it.copy(isInspectingUrl = false) }
+                        onError("This YouTube page link requires configuring the backend server in Settings.")
+                    }
+                    is LinkInspectionResult.Failure -> {
+                        _uiState.update { it.copy(isInspectingUrl = false) }
+                        onError(result.reason)
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isInspectingUrl = false) }
+                onError(e.localizedMessage ?: "Inspection failed")
             }
         }
     }

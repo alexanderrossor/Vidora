@@ -227,6 +227,11 @@
     <string name="clips_library_picker_empty">No completed videos in your library yet. Tap Device Video to pick one from your gallery.</string>
     <string name="clips_delete_clip">Delete clip</string>
     <string name="clips_clip_deleted">Clip removed</string>
+    <string name="clips_youtube_url_title">YouTube or Media URL</string>
+    <string name="clips_youtube_url_placeholder">https://youtube.com/watch?v=...</string>
+    <string name="clips_btn_inspect_url">Load YouTube Link &amp; Extract Clips</string>
+    <string name="clips_inspecting_url">Inspecting &amp; preparing video…</string>
+    <string name="clips_youtube_loaded_success">YouTube video loaded successfully for AI clip extraction!</string>
     <string name="action_create_ai_clips">AI Viral Clips</string>
     <string name="action_publish_social">Publish to Social</string>
 
@@ -298,4 +303,9 @@
     <string name="social_direct_upload_success">Uploaded to %1$s (%2$s)</string>
     <string name="social_direct_upload_error">Upload failed: %1$s</string>
     <string name="social_quick_share_title">Quick share via installed apps</string>
+    <string name="social_account_manual_link">Secure Manual Link (ID &amp; Token)</string>
+    <string name="social_account_dialog_title">Securely Link Meta Account</string>
+    <string name="social_account_id_label">Facebook / Instagram Page ID</string>
+    <string name="social_account_token_label">Page Access Token (Encrypted at rest)</string>
+    <string name="social_account_dialog_save">Encrypt &amp; Save</string>
 </resources>

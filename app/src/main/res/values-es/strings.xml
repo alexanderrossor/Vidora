@@ -298,4 +298,9 @@
     <string name="social_direct_upload_success">Video subido a %1$s (%2$s)</string>
     <string name="social_direct_upload_error">Error al subir: %1$s</string>
     <string name="social_quick_share_title">Publicación rápida vía app instalada</string>
+    <string name="social_account_manual_link">Vincular ID y Token seguro</string>
+    <string name="social_account_dialog_title">Vincular cuenta de Meta de forma segura</string>
+    <string name="social_account_id_label">ID de la página de Facebook / Instagram</string>
+    <string name="social_account_token_label">Token de acceso (Cifrado local con Keystore)</string>
+    <string name="social_account_dialog_save">Cifrar y Guardar</string>
 </resources>
