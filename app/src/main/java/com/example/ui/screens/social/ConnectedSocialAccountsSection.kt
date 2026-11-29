@@ -106,22 +106,24 @@ fun ConnectedSocialAccountsPanel(
     val connectedSuccessFormat = stringResource(R.string.social_account_connected_success)
 
     val launchConnect: (SocialAccountPlatform) -> Unit = { platform ->
-        when (val result = socialPublisher.oAuthManager.beginOAuthFlow(context, platform)) {
-            is SocialOAuthLaunchResult.LaunchedBrowser -> {
-                onFeedback(String.format(browserOpenedFormat, platform.displayName))
-            }
-            is SocialOAuthLaunchResult.MissingCredentials -> {
-                showSetupGuide = true
-                onFeedback(
-                    String.format(
-                        secretsNeededFormat,
-                        platform.requiredSecretsLabel,
-                        platform.displayName,
-                    ),
-                )
-            }
-            is SocialOAuthLaunchResult.Failed -> {
-                onFeedback(result.reason)
+        coroutineScope.launch {
+            when (val result = socialPublisher.oAuthManager.beginOAuthFlow(context, platform)) {
+                is SocialOAuthLaunchResult.LaunchedBrowser -> {
+                    onFeedback(String.format(browserOpenedFormat, platform.displayName))
+                }
+                is SocialOAuthLaunchResult.MissingCredentials -> {
+                    showSetupGuide = true
+                    onFeedback(
+                        String.format(
+                            secretsNeededFormat,
+                            platform.requiredSecretsLabel,
+                            platform.displayName,
+                        ),
+                    )
+                }
+                is SocialOAuthLaunchResult.Failed -> {
+                    onFeedback(result.reason)
+                }
             }
         }
     }

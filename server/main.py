@@ -25,6 +25,7 @@ app.add_middleware(
 
 META_APP_ID = os.getenv("META_APP_ID", "")
 META_APP_SECRET = os.getenv("META_APP_SECRET", "")
+META_LOGIN_CONFIG_ID = os.getenv("META_LOGIN_CONFIG_ID", "")
 META_GRAPH_VERSION = "v21.0"
 
 class ExtractRequest(BaseModel):
@@ -216,8 +217,10 @@ def auth_meta(redirect_uri: str = Query(..., description="OAuth redirect URI")):
     if not META_APP_ID:
         raise HTTPException(status_code=400, detail="META_APP_ID not configured on backend server")
     
-    scope = "pages_show_list,pages_manage_posts,pages_read_engagement,publish_video,instagram_basic,instagram_content_publish"
+    scope = "pages_show_list,pages_manage_posts,pages_read_engagement,instagram_basic,instagram_content_publish"
     auth_url = f"https://www.facebook.com/{META_GRAPH_VERSION}/dialog/oauth?client_id={META_APP_ID}&redirect_uri={redirect_uri}&scope={scope}&response_type=code"
+    if META_LOGIN_CONFIG_ID:
+        auth_url += f"&config_id={META_LOGIN_CONFIG_ID}"
     return {"auth_url": auth_url}
 
 @app.get("/auth/meta/callback")

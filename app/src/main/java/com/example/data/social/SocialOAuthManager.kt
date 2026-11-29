@@ -30,14 +30,10 @@ class SocialOAuthManager(
         appContext.getSharedPreferences(PENDING_OAUTH_PREFS, Context.MODE_PRIVATE)
     private val secureRandom = SecureRandom()
 
-    fun beginOAuthFlow(
+    suspend fun beginOAuthFlow(
         activityContext: Context,
         platform: SocialAccountPlatform,
-    ): SocialOAuthLaunchResult {
-        if (!platform.isOAuthConfigured()) {
-            return SocialOAuthLaunchResult.MissingCredentials(platform)
-        }
-
+    ): SocialOAuthLaunchResult = withContext(Dispatchers.IO) {
         val state = generateRandomUrlSafeToken(32)
         val codeVerifier = generateRandomUrlSafeToken(48)
         val codeChallenge = deriveS256Challenge(codeVerifier)
@@ -48,35 +44,41 @@ class SocialOAuthManager(
             codeVerifier = codeVerifier,
         )
 
-        val authUri = when (platform) {
-            SocialAccountPlatform.FACEBOOK -> buildMetaAuthorizeUri(
-                platform = platform,
-                scopes = "pages_show_list,pages_manage_posts,pages_read_engagement,publish_video",
-                state = state,
-                codeChallenge = codeChallenge,
-            )
-            SocialAccountPlatform.INSTAGRAM -> buildMetaAuthorizeUri(
-                platform = platform,
-                scopes = "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement",
-                state = state,
-                codeChallenge = codeChallenge,
-            )
-            SocialAccountPlatform.TIKTOK -> buildTikTokAuthorizeUri(
-                platform = platform,
-                state = state,
-                codeChallenge = codeChallenge,
-            )
-        }
+        val backendBaseUrl = "https://vidora-syco.onrender.com"
+        val redirectUri = "https://vidora-syco.onrender.com/auth/meta/callback"
 
-        return try {
-            val intent = Intent(Intent.ACTION_VIEW, authUri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            val authUri = when (platform) {
+                SocialAccountPlatform.FACEBOOK, SocialAccountPlatform.INSTAGRAM -> {
+                    val requestUrl = "$backendBaseUrl/auth/meta?redirect_uri=$redirectUri"
+                    val request = Request.Builder().url(requestUrl).get().build()
+                    okHttpClient.newCall(request).execute().use { response ->
+                        val raw = response.body?.string().orEmpty()
+                        val json = JSONObject(raw)
+                        val authUrl = json.optString("auth_url")
+                        if (authUrl.isBlank()) {
+                            return@withContext SocialOAuthLaunchResult.Failed("Could not retrieve auth_url from backend")
+                        }
+                        Uri.parse(authUrl)
+                    }
+                }
+                SocialAccountPlatform.TIKTOK -> {
+                    buildTikTokAuthorizeUri(
+                        platform = platform,
+                        state = state,
+                        codeChallenge = codeChallenge,
+                    )
+                }
             }
-            activityContext.startActivity(intent)
+
+            withContext(Dispatchers.Main) {
+                val customTabsIntent = androidx.browser.customtabs.CustomTabsIntent.Builder().build()
+                customTabsIntent.launchUrl(activityContext, authUri)
+            }
             SocialOAuthLaunchResult.LaunchedBrowser(platform)
         } catch (e: Exception) {
             clearPendingSession()
-            SocialOAuthLaunchResult.Failed(e.localizedMessage ?: "Unable to open browser")
+            SocialOAuthLaunchResult.Failed(e.localizedMessage ?: "Unable to launch OAuth browser")
         }
     }
 
