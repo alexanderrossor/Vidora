@@ -20,6 +20,7 @@ data class VideoFormatDto(
 @JsonClass(generateAdapter = true)
 data class ResolveLinkResponse(
     val title: String,
+    val description: String? = null,
     val author: String? = null,
     val durationSeconds: Long = 0L,
     val thumbnailUrl: String? = null,

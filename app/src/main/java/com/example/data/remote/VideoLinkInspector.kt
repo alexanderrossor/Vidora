@@ -181,10 +181,6 @@ class VideoLinkInspector(
                 )
             }
 
-            if (mappedByTier.isEmpty()) {
-                return LinkInspectionResult.Failure("No valid downloadable video streams returned by backend")
-            }
-
             val allTiers = ResolutionTier.entries.map { tier ->
                 mappedByTier[tier] ?: VideoQualityOption(tier = tier, isAvailable = false)
             }

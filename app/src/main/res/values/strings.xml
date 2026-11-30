@@ -68,6 +68,7 @@
     <string name="library_empty_title">Your offline library is empty</string>
     <string name="library_empty_subtitle">Download videos from authorized sources to watch them anytime without an internet connection.</string>
     <string name="library_go_download">Go to Download</string>
+    <string name="btn_import_video">Import MP4</string>
     <string name="library_no_search_results">No videos match \"%1$s\"</string>
     <string name="action_share">Share</string>
     <string name="action_rename">Rename</string>

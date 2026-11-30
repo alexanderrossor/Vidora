@@ -100,6 +100,13 @@ class LibraryViewModel(
         return repository.getShareableUri(video)
     }
 
+    fun importVideo(context: android.content.Context, uri: Uri, onImported: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val res = runCatching { repository.importLocalVideo(context, uri) }.getOrNull()
+            onImported(res != null && res > 0L)
+        }
+    }
+
     companion object {
         fun factory(repository: VidoraRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

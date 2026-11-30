@@ -195,12 +195,20 @@ def extract_youtube_video_id(url: str) -> Optional[str]:
     return None
 
 def parse_iso8601_duration(duration_str: str) -> int:
-    match = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', duration_str)
-    if not match:
+    if not duration_str:
         return 0
-    hours = int(match.group(1) or 0)
-    minutes = int(match.group(2) or 0)
-    seconds = int(match.group(3) or 0)
+    hours = 0
+    minutes = 0
+    seconds = 0
+    h_match = re.search(r'(\d+)H', duration_str)
+    m_match = re.search(r'(\d+)M', duration_str)
+    s_match = re.search(r'(\d+)S', duration_str)
+    if h_match:
+        hours = int(h_match.group(1))
+    if m_match:
+        minutes = int(m_match.group(1))
+    if s_match:
+        seconds = int(s_match.group(1))
     return hours * 3600 + minutes * 60 + seconds
 
 def resolve_youtube_via_api(video_id: str) -> Dict[str, Any]:

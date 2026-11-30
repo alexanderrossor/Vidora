@@ -24,7 +24,10 @@ import com.example.data.storage.MediaStoreVideoSaver
 import com.example.data.worker.VideoDownloadWorker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 
 class VidoraRepository(
     context: Context,
@@ -147,6 +150,45 @@ class VidoraRepository(
 
     suspend fun insertExportedClip(entity: VideoDownloadEntity): Long {
         return dao.insert(entity)
+    }
+
+    suspend fun importLocalVideo(context: Context, uri: Uri): Long = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val tempFile = File(context.cacheDir, "imported_${System.currentTimeMillis()}.mp4")
+        resolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(tempFile).use { output ->
+                input.copyTo(output)
+            }
+        } ?: throw IllegalArgumentException("Could not open input stream from Uri")
+
+        val title = "Imported Video"
+        val saved = mediaSaver.saveCompletedVideo(
+            tempFile = tempFile,
+            title = title,
+            resolution = "HD",
+            mimeType = "video/mp4",
+            downloadId = System.currentTimeMillis() % 100_000L,
+        )
+
+        val entity = VideoDownloadEntity(
+            title = title,
+            sourceUrl = uri.toString(),
+            downloadUrl = "",
+            resolution = "HD",
+            mimeType = "video/mp4",
+            totalBytes = saved.finalSizeBytes,
+            downloadedBytes = saved.finalSizeBytes,
+            durationMs = saved.durationMs,
+            status = DownloadStatus.COMPLETED,
+            localUri = saved.contentUri,
+            localFilePath = saved.localFilePath,
+            storagePath = saved.storagePath,
+            thumbnailPath = saved.thumbnailPath,
+            sourceDomain = "Local Import",
+            createdAt = System.currentTimeMillis(),
+            completedAt = System.currentTimeMillis(),
+        )
+        return@withContext dao.insert(entity)
     }
 
     fun getPlayableUri(entity: VideoDownloadEntity): Uri? = mediaSaver.getPlayableUri(entity)
