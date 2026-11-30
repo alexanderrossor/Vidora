@@ -168,12 +168,16 @@ class VideoLinkInspector(
             for (format in body.formats) {
                 val urlCheck = UrlSecurityValidator.validateMediaUrl(format.downloadUrl)
                 if (urlCheck !is UrlValidationResult.Valid) continue
+                val dlUrl = urlCheck.normalizedUrl
+                if (dlUrl.contains("youtube.com/watch") || (dlUrl.contains("youtu.be/") && !dlUrl.contains("googlevideo.com"))) {
+                    continue
+                }
                 val tier = ResolutionTier.fromLabel(format.quality)
                     ?: ResolutionTier.fromHeight(format.height)
                 mappedByTier[tier] = VideoQualityOption(
                     tier = tier,
                     isAvailable = true,
-                    downloadUrl = urlCheck.normalizedUrl,
+                    downloadUrl = dlUrl,
                     fileSizeBytes = format.fileSizeBytes,
                     mimeType = format.mimeType.ifBlank { "video/mp4" },
                     actualWidth = format.width,

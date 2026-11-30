@@ -392,7 +392,8 @@ def extract_video_info(req: ResolveRequest):
     uploader = api_metadata.get("author") if api_metadata else platform
     license_note = api_metadata.get("licenseNote") if api_metadata else f"Extracted via yt-dlp ({platform})"
 
-    if not built_formats and url:
+    # NEVER use original YouTube URL or webpage URL as downloadUrl. Only allow direct media file fallback if platform is NOT YouTube and it's a direct file path.
+    if not built_formats and url and platform != "YouTube" and not ("youtube.com" in url or "youtu.be" in url):
         built_formats.append({
             "quality": "720p",
             "downloadUrl": url,

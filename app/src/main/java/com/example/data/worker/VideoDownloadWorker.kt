@@ -6,7 +6,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -22,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import java.io.File
 import java.io.FileOutputStream
 
 class VideoDownloadWorker(
@@ -44,6 +48,11 @@ class VideoDownloadWorker(
         val urlValidation = UrlSecurityValidator.validateMediaUrl(entity.downloadUrl)
         if (urlValidation !is UrlValidationResult.Valid) {
             dao.updateStatus(downloadId, DownloadStatus.FAILED, "Blocked unsafe download URL")
+            return@withContext Result.failure()
+        }
+        val normalizedDlUrl = urlValidation.normalizedUrl
+        if (normalizedDlUrl.contains("youtube.com/watch") || (normalizedDlUrl.contains("youtu.be/") && !normalizedDlUrl.contains("googlevideo.com"))) {
+            dao.updateStatus(downloadId, DownloadStatus.FAILED, "No se puede descargar directamente una página web de YouTube. Enlace de video no disponible.")
             return@withContext Result.failure()
         }
 
@@ -84,6 +93,13 @@ class VideoDownloadWorker(
                 val finalUrlCheck = UrlSecurityValidator.validateMediaUrl(response.request.url.toString())
                 if (finalUrlCheck !is UrlValidationResult.Valid) {
                     dao.updateStatus(downloadId, DownloadStatus.FAILED, "Destino de redirección no seguro bloqueado")
+                    return@withContext Result.failure()
+                }
+
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                if (contentType.contains("text/html") || contentType.contains("application/json") || contentType.contains("application/xhtml")) {
+                    tempFile.delete()
+                    dao.updateStatus(downloadId, DownloadStatus.FAILED, "El servidor devolvió una página web o JSON en lugar de un archivo multimedia.")
                     return@withContext Result.failure()
                 }
 
@@ -183,6 +199,16 @@ class VideoDownloadWorker(
             if (isStopped) {
                 handleStopCondition(dao, downloadId, tempFile)
                 return@withContext Result.success()
+            }
+
+            // Verify file integrity, tracks, and non-empty status before completion
+            val validationError = validateDownloadedFile(tempFile, entity.totalBytes)
+            if (validationError != null) {
+                Log.e("VideoDownloadWorker", "Validation failed for download ID $downloadId: $validationError")
+                runCatching { tempFile.delete() }
+                dao.updateStatus(downloadId, DownloadStatus.FAILED, validationError)
+                postCompletionNotification(notificationId + 50_000, entity.title, success = false)
+                return@withContext Result.failure()
             }
 
             val saved = mediaSaver.saveCompletedVideo(
@@ -323,6 +349,88 @@ class VideoDownloadWorker(
                 .setContentIntent(pendingIntent)
                 .build()
             manager.notify(notificationId, notification)
+        }
+    }
+
+    private fun validateDownloadedFile(file: File, expectedSize: Long): String? {
+        if (!file.exists()) {
+            Log.e("VideoDownloadWorker", "Validation error: File does not exist at ${file.absolutePath}")
+            return "El archivo descargado no existe en disco."
+        }
+        val actualSize = file.length()
+        Log.d("VideoDownloadWorker", "Validating downloaded file: path=${file.absolutePath}, size=$actualSize bytes, expectedSize=$expectedSize")
+
+        if (actualSize <= 0L) {
+            Log.e("VideoDownloadWorker", "Validation error: File is empty (0 bytes)")
+            return "El archivo descargado está vacío (0 bytes)."
+        }
+
+        if (expectedSize > 0L && actualSize < expectedSize) {
+            Log.w("VideoDownloadWorker", "Validation warning: Downloaded size ($actualSize) is less than expected size ($expectedSize)")
+        }
+
+        // Inspect header bytes to catch HTML or JSON error responses
+        try {
+            file.inputStream().use { input ->
+                val headerBuffer = ByteArray(64)
+                val readCount = input.read(headerBuffer)
+                if (readCount > 0) {
+                    val headerStr = String(headerBuffer, 0, readCount, Charsets.UTF_8).trim()
+                    if (headerStr.startsWith("<html", ignoreCase = true) ||
+                        headerStr.startsWith("<!DOCTYPE", ignoreCase = true) ||
+                        headerStr.startsWith("{") ||
+                        (headerStr.contains("error", ignoreCase = true) && headerStr.contains("code", ignoreCase = true))) {
+                        Log.e("VideoDownloadWorker", "Validation error: Server returned HTML/JSON error page: $headerStr")
+                        return "El servidor devolvió un error o página HTML en lugar de contenido multimedia."
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("VideoDownloadWorker", "Could not inspect file header: ${e.message}")
+        }
+
+        // Validate using MediaExtractor to ensure valid container structure (ftyp, moov, mdat) and tracks
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            val trackCount = extractor.trackCount
+            if (trackCount <= 0) {
+                Log.e("VideoDownloadWorker", "Validation error: MediaExtractor found 0 tracks")
+                return "El archivo descargado no contiene pistas multimedia válidas."
+            }
+
+            var hasVideo = false
+            var hasAudio = false
+            val trackDetails = StringBuilder()
+
+            for (i in 0 until trackCount) {
+                val format = extractor.getTrackFormat(i)
+                val mime = format.getString(MediaFormat.KEY_MIME) ?: "unknown"
+                trackDetails.append("[Track $i: MIME=$mime] ")
+                if (mime.startsWith("video/")) {
+                    hasVideo = true
+                    val w = format.getInteger(MediaFormat.KEY_WIDTH, 0)
+                    val h = format.getInteger(MediaFormat.KEY_HEIGHT, 0)
+                    Log.d("VideoDownloadWorker", "Valid video track: MIME=$mime, resolution=${w}x${h}")
+                }
+                if (mime.startsWith("audio/")) {
+                    hasAudio = true
+                    val sr = format.getInteger(MediaFormat.KEY_SAMPLE_RATE, 0)
+                    Log.d("VideoDownloadWorker", "Valid audio track: MIME=$mime, sampleRate=$sr")
+                }
+            }
+
+            Log.i("VideoDownloadWorker", "Media file successfully validated. Tracks: $trackDetails")
+            if (!hasVideo && !hasAudio) {
+                "El archivo descargado no contiene pistas de audio o video reconocidas."
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.e("VideoDownloadWorker", "MediaExtractor validation failed: ${e.message}", e)
+            "El archivo descargado está corrupto, incompleto o no tiene una estructura MP4/WebM válida (${e.localizedMessage ?: "error de análisis"})."
+        } finally {
+            runCatching { extractor.release() }
         }
     }
 
