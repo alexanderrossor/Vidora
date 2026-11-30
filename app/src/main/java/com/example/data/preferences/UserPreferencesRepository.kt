@@ -51,7 +51,7 @@ class UserPreferencesRepository(private val context: Context) {
             language = prefs[Keys.APP_LANGUAGE]
                 ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
                 ?: AppLanguage.SPANISH,
-            backendBaseUrl = prefs[Keys.BACKEND_BASE_URL].orEmpty(),
+            backendBaseUrl = prefs[Keys.BACKEND_BASE_URL]?.takeIf { it.isNotBlank() } ?: "https://vidora-syco.onrender.com",
             backendAuthToken = prefs[Keys.BACKEND_AUTH_TOKEN].orEmpty(),
             wifiOnlyDownloads = prefs[Keys.WIFI_ONLY_DOWNLOADS] ?: false,
         )

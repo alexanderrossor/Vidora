@@ -28,6 +28,7 @@ META_APP_SECRET = os.getenv("META_APP_SECRET", "")
 META_LOGIN_CONFIG_ID = os.getenv("META_LOGIN_CONFIG_ID", "")
 META_REDIRECT_URI = os.getenv("META_REDIRECT_URI", "https://vidora-syco.onrender.com/auth/meta/callback")
 META_GRAPH_VERSION = "v21.0"
+YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "")
 
 class ExtractRequest(BaseModel):
     url: str
@@ -54,8 +55,9 @@ def health_check():
     return {
         "status": "ok",
         "service": "vidora-universal-extractor-meta",
-        "version": "2.2.0",
+        "version": "2.3.0",
         "meta_configured": bool(META_APP_ID and META_APP_SECRET),
+        "youtube_api_configured": bool(YOUTUBE_API_KEY),
         "supported_platforms": [
             "YouTube", "Facebook", "Instagram", "TikTok",
             "X (Twitter)", "Pinterest", "Reddit", "Vimeo",
@@ -126,6 +128,71 @@ def detect_platform(url: str) -> str:
         return "Snapchat"
     return "Direct Media"
 
+def extract_youtube_video_id(url: str) -> Optional[str]:
+    patterns = [
+        r'(?:v=|\/)([0-9A-Za-z_-]{11}).*',
+        r'(?:embed\/)([0-9A-Za-z_-]{11})',
+        r'(?:shorts\/)([0-9A-Za-z_-]{11})',
+        r'youtu\.be\/([0-9A-Za-z_-]{11})'
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, url)
+        if match:
+            return match.group(1)
+    return None
+
+def parse_iso8601_duration(duration_str: str) -> int:
+    match = re.match(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', duration_str)
+    if not match:
+        return 0
+    hours = int(match.group(1) or 0)
+    minutes = int(match.group(2) or 0)
+    seconds = int(match.group(3) or 0)
+    return hours * 3600 + minutes * 60 + seconds
+
+def resolve_youtube_via_api(url: str, video_id: str) -> Optional[Dict[str, Any]]:
+    if not YOUTUBE_API_KEY:
+        return None
+    api_url = "https://www.googleapis.com/youtube/v3/videos"
+    params = {
+        "part": "snippet,contentDetails",
+        "id": video_id,
+        "key": YOUTUBE_API_KEY
+    }
+    try:
+        resp = requests.get(api_url, params=params, timeout=10)
+        data = resp.json()
+        items = data.get("items", [])
+        if not items:
+            return None
+        item = items[0]
+        snippet = item.get("snippet", {})
+        content_details = item.get("contentDetails", {})
+
+        title = snippet.get("title", "YouTube Video")
+        channel = snippet.get("channelTitle", "YouTube Creator")
+        thumbnails = snippet.get("thumbnails", {})
+        thumb_url = (
+            thumbnails.get("maxres", {}).get("url") or
+            thumbnails.get("high", {}).get("url") or
+            thumbnails.get("medium", {}).get("url") or
+            thumbnails.get("default", {}).get("url")
+        )
+        duration_iso = content_details.get("duration", "PT0S")
+        duration_secs = parse_iso8601_duration(duration_iso)
+
+        return {
+            "title": title,
+            "author": channel,
+            "durationSeconds": duration_secs,
+            "thumbnailUrl": thumb_url,
+            "sourceDomain": "YouTube",
+            "licenseNote": "Metadata via YouTube Data API v3"
+        }
+    except Exception as e:
+        print(f"[YouTube API Error] {str(e)}")
+        return None
+
 @app.post("/api/v1/resolve")
 @app.post("/extract")
 def extract_video_info(req: ResolveRequest):
@@ -134,23 +201,35 @@ def extract_video_info(req: ResolveRequest):
         raise HTTPException(status_code=400, detail="URL is required")
 
     platform = detect_platform(url)
+    video_id = extract_youtube_video_id(url) if platform == "YouTube" else None
+    api_metadata = resolve_youtube_via_api(url, video_id) if video_id else None
+
     ydl_opts = {
         "quiet": True,
         "no_warnings": True,
         "extract_flat": False,
         "skip_download": True,
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android", "web"]
+            }
+        },
+        "http_headers": {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+        }
     }
 
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
-            if not info:
-                raise HTTPException(status_code=404, detail="Could not extract media info from URL")
+            if not info and not api_metadata:
+                raise HTTPException(status_code=404, detail="Could not extract media info from URL or video is restricted / private.")
 
-            title = info.get("title") or info.get("description") or "Vidora Media"
-            duration = info.get("duration") or 0
-            thumbnail = info.get("thumbnail")
-            uploader = info.get("uploader") or info.get("channel") or platform
+            info = info or {}
+            title = api_metadata.get("title") if api_metadata else (info.get("title") or info.get("description") or "Vidora Media")
+            duration = api_metadata.get("durationSeconds") if api_metadata else (info.get("duration") or 0)
+            thumbnail = api_metadata.get("thumbnailUrl") if api_metadata else info.get("thumbnail")
+            uploader = api_metadata.get("author") if api_metadata else (info.get("uploader") or info.get("channel") or platform)
 
             formats_raw = info.get("formats", [])
             built_formats = []
@@ -196,12 +275,15 @@ def extract_video_info(req: ResolveRequest):
                 "durationSeconds": int(duration),
                 "thumbnailUrl": thumbnail,
                 "sourceDomain": platform,
-                "licenseNote": f"Extracted via yt-dlp ({platform})",
+                "licenseNote": api_metadata.get("licenseNote") if api_metadata else f"Extracted via yt-dlp ({platform})",
                 "formats": built_formats,
             }
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
+        err_str = str(e)
+        if "Sign in to confirm you're not a bot" in err_str or "Private video" in err_str or "This video is unavailable" in err_str or "Sign in" in err_str:
+            raise HTTPException(status_code=400, detail="YouTube restricts direct extraction for this video or requires sign-in. Please configure YOUTUBE_API_KEY in Render environment variables.")
+        raise HTTPException(status_code=500, detail=f"Extraction failed: {err_str}")
 
 @app.post("/info")
 def get_media_info(req: ResolveRequest):
