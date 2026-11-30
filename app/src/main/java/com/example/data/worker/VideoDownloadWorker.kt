@@ -64,7 +64,8 @@ class VideoDownloadWorker(
             val existingBytes = if (tempFile.exists()) tempFile.length() else 0L
             val requestBuilder = Request.Builder()
                 .url(urlValidation.normalizedUrl)
-                .header("User-Agent", "VidoraAndroid/1.0")
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+                .header("Accept", "video/mp4,video/webm,video/*,*/*")
 
             if (existingBytes > 0L) {
                 requestBuilder.header("Range", "bytes=$existingBytes-")
@@ -82,7 +83,7 @@ class VideoDownloadWorker(
                 // Verify final redirected URL is safe
                 val finalUrlCheck = UrlSecurityValidator.validateMediaUrl(response.request.url.toString())
                 if (finalUrlCheck !is UrlValidationResult.Valid) {
-                    dao.updateStatus(downloadId, DownloadStatus.FAILED, "Unsafe redirect target blocked")
+                    dao.updateStatus(downloadId, DownloadStatus.FAILED, "Destino de redirección no seguro bloqueado")
                     return@withContext Result.failure()
                 }
 
@@ -91,7 +92,13 @@ class VideoDownloadWorker(
                         // Range not satisfiable; clear part and retry fresh on next attempt
                         tempFile.delete()
                     }
-                    dao.updateStatus(downloadId, DownloadStatus.FAILED, "HTTP ${response.code}")
+                    val errDetail = when (response.code) {
+                        403 -> "403 Prohibido: El servidor de origen denegó el acceso (enlace protegido o expirado)."
+                        404 -> "404 No encontrado: El archivo multimedia ya no existe."
+                        410 -> "410 No disponible: El recurso multimedia fue eliminado."
+                        else -> "Error HTTP ${response.code} del servidor de origen."
+                    }
+                    dao.updateStatus(downloadId, DownloadStatus.FAILED, errDetail)
                     return@withContext Result.failure()
                 }
 

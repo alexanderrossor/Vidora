@@ -212,7 +212,8 @@ class VideoLinkInspector(
             val headRequest = Request.Builder()
                 .url(normalizedUrl)
                 .head()
-                .header("User-Agent", "VidoraAndroid/1.0")
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+                .header("Accept", "video/mp4,video/webm,video/*,*/*")
                 .build()
 
             var contentType: String
@@ -222,17 +223,23 @@ class VideoLinkInspector(
 
             okHttpClient.newCall(headRequest).execute().use { response ->
                 finalUrl = response.request.url.toString()
-                if (response.code == 405 || response.code == 501) {
-                    // Server doesn't allow HEAD; probe first byte using GET Range
+                if (response.code == 405 || response.code == 501 || response.code == 403) {
+                    // Server doesn't allow HEAD or blocked HEAD; probe first byte using GET Range
                     val rangeReq = Request.Builder()
                         .url(normalizedUrl)
                         .get()
                         .header("Range", "bytes=0-0")
-                        .header("User-Agent", "VidoraAndroid/1.0")
+                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+                        .header("Accept", "video/mp4,video/webm,video/*,*/*")
                         .build()
                     okHttpClient.newCall(rangeReq).execute().use { rangeResp ->
                         if (!rangeResp.isSuccessful && rangeResp.code != 206) {
-                            return LinkInspectionResult.Failure("HTTP ${rangeResp.code}")
+                            val errText = when (rangeResp.code) {
+                                403 -> "403 Prohibido: El servidor de origen denegó el acceso (enlace protegido o expirado)."
+                                404 -> "404 No encontrado: El archivo multimedia ya no existe."
+                                else -> "Error HTTP ${rangeResp.code} del servidor de origen."
+                            }
+                            return LinkInspectionResult.Failure(errText)
                         }
                         finalUrl = rangeResp.request.url.toString()
                         contentType = rangeResp.header("Content-Type").orEmpty().lowercase()
@@ -243,7 +250,12 @@ class VideoLinkInspector(
                     }
                 } else {
                     if (!response.isSuccessful) {
-                        return LinkInspectionResult.Failure("HTTP ${response.code}")
+                        val errText = when (response.code) {
+                            403 -> "403 Prohibido: El servidor de origen denegó el acceso (enlace protegido o expirado)."
+                            404 -> "404 No encontrado: El archivo multimedia ya no existe."
+                            else -> "Error HTTP ${response.code} del servidor de origen."
+                        }
+                        return LinkInspectionResult.Failure(errText)
                     }
                     contentType = response.header("Content-Type").orEmpty().lowercase()
                     contentDisposition = response.header("Content-Disposition")
