@@ -55,15 +55,68 @@ def health_check():
     return {
         "status": "ok",
         "service": "vidora-universal-extractor-meta",
-        "version": "2.3.0",
+        "version": "2.3.1",
         "meta_configured": bool(META_APP_ID and META_APP_SECRET),
         "youtube_api_configured": bool(YOUTUBE_API_KEY),
+        "youtube_configured": bool(YOUTUBE_API_KEY),
         "supported_platforms": [
             "YouTube", "Facebook", "Instagram", "TikTok",
             "X (Twitter)", "Pinterest", "Reddit", "Vimeo",
             "Dailymotion", "Twitch", "Snapchat", "Direct Media"
         ]
     }
+
+@app.get("/youtube/status")
+def youtube_status():
+    api_configured = bool(YOUTUBE_API_KEY)
+    if not api_configured:
+        return {
+            "api_configured": False,
+            "api_connected": False,
+            "http_status": 400,
+            "error_reason": "YOUTUBE_API_KEY_NOT_CONFIGURED",
+            "video_found": False
+        }
+
+    api_url = "https://www.googleapis.com/youtube/v3/videos"
+    params = {
+        "part": "snippet,contentDetails,status",
+        "id": "dQw4w9WgXcQ",
+        "key": YOUTUBE_API_KEY
+    }
+    try:
+        resp = requests.get(api_url, params=params, timeout=10)
+        http_status = resp.status_code
+        data = resp.json()
+        
+        api_connected = (http_status == 200)
+        error_reason = None
+        video_found = False
+
+        if api_connected:
+            items = data.get("items", [])
+            video_found = len(items) > 0
+        else:
+            err = data.get("error", {})
+            msg = err.get("message", "Unknown error")
+            reasons = err.get("errors", [])
+            error_reason = reasons[0].get("reason", msg) if reasons else msg
+
+        return {
+            "api_configured": api_configured,
+            "api_connected": api_connected,
+            "http_status": http_status,
+            "error_reason": error_reason,
+            "video_found": video_found
+        }
+    except Exception as e:
+        return {
+            "api_configured": api_configured,
+            "api_connected": False,
+            "http_status": 500,
+            "error_reason": str(e),
+            "video_found": False
+        }
 
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy_policy():
@@ -150,26 +203,49 @@ def parse_iso8601_duration(duration_str: str) -> int:
     seconds = int(match.group(3) or 0)
     return hours * 3600 + minutes * 60 + seconds
 
-def resolve_youtube_via_api(url: str, video_id: str) -> Optional[Dict[str, Any]]:
+def resolve_youtube_via_api(video_id: str) -> Dict[str, Any]:
     if not YOUTUBE_API_KEY:
-        return None
+        raise HTTPException(status_code=400, detail="YOUTUBE_API_KEY is not configured on the backend server.")
+    
     api_url = "https://www.googleapis.com/youtube/v3/videos"
     params = {
-        "part": "snippet,contentDetails",
+        "part": "snippet,contentDetails,status",
         "id": video_id,
         "key": YOUTUBE_API_KEY
     }
     try:
-        resp = requests.get(api_url, params=params, timeout=10)
+        resp = requests.get(api_url, params=params, timeout=12)
         data = resp.json()
+        if resp.status_code != 200:
+            err = data.get("error", {})
+            msg = err.get("message", "YouTube API error")
+            code = err.get("code", resp.status_code)
+            reason = ""
+            errors = err.get("errors", [])
+            if errors:
+                reason = errors[0].get("reason", "")
+            
+            print(f"[YouTube API Error] Code: {code}, Reason: {reason}, Message: {msg}")
+            if "key" in msg.lower() or reason == "keyInvalid":
+                raise HTTPException(status_code=400, detail="Invalid YouTube API Key configured in Render.")
+            elif "enabled" in msg.lower() or reason == "accessNotConfigured":
+                raise HTTPException(status_code=400, detail="YouTube Data API v3 is not enabled in Google Cloud Console.")
+            elif "quota" in msg.lower() or reason == "quotaExceeded":
+                raise HTTPException(status_code=429, detail="YouTube API daily quota exceeded.")
+            else:
+                raise HTTPException(status_code=400, detail=f"YouTube API Error: {msg} (Reason: {reason})")
+
         items = data.get("items", [])
         if not items:
-            return None
+            raise HTTPException(status_code=404, detail="YouTube video not found, private, or unavailable.")
+
         item = items[0]
         snippet = item.get("snippet", {})
         content_details = item.get("contentDetails", {})
+        status = item.get("status", {})
 
         title = snippet.get("title", "YouTube Video")
+        description = snippet.get("description", "")
         channel = snippet.get("channelTitle", "YouTube Creator")
         thumbnails = snippet.get("thumbnails", {})
         thumb_url = (
@@ -180,18 +256,23 @@ def resolve_youtube_via_api(url: str, video_id: str) -> Optional[Dict[str, Any]]
         )
         duration_iso = content_details.get("duration", "PT0S")
         duration_secs = parse_iso8601_duration(duration_iso)
+        privacy = status.get("privacyStatus", "public")
 
         return {
             "title": title,
+            "description": description,
             "author": channel,
             "durationSeconds": duration_secs,
             "thumbnailUrl": thumb_url,
             "sourceDomain": "YouTube",
-            "licenseNote": "Metadata via YouTube Data API v3"
+            "privacyStatus": privacy,
+            "licenseNote": "Metadata retrieved via YouTube Data API v3"
         }
+    except HTTPException as he:
+        raise he
     except Exception as e:
-        print(f"[YouTube API Error] {str(e)}")
-        return None
+        print(f"[YouTube API Exception] {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to query YouTube Data API: {str(e)}")
 
 @app.post("/api/v1/resolve")
 @app.post("/extract")
@@ -202,7 +283,10 @@ def extract_video_info(req: ResolveRequest):
 
     platform = detect_platform(url)
     video_id = extract_youtube_video_id(url) if platform == "YouTube" else None
-    api_metadata = resolve_youtube_via_api(url, video_id) if video_id else None
+
+    built_formats = []
+    api_metadata = None
+    ytdl_error_msg = None
 
     ydl_opts = {
         "quiet": True,
@@ -222,68 +306,94 @@ def extract_video_info(req: ResolveRequest):
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
-            if not info and not api_metadata:
-                raise HTTPException(status_code=404, detail="Could not extract media info from URL or video is restricted / private.")
+            if info:
+                formats_raw = info.get("formats", [])
+                seen_heights = set()
+                for f in formats_raw:
+                    if f.get("vcodec") != "none" and f.get("url"):
+                        h = f.get("height") or 0
+                        if h > 0 and h not in seen_heights:
+                            seen_heights.add(h)
+                            quality_label = "720p"
+                            if h >= 2160: quality_label = "4K"
+                            elif h >= 1440: quality_label = "2K"
+                            elif h >= 1080: quality_label = "1080p"
+                            elif h >= 720: quality_label = "720p"
+                            elif h >= 480: quality_label = "480p"
+                            else: quality_label = "360p"
 
-            info = info or {}
-            title = api_metadata.get("title") if api_metadata else (info.get("title") or info.get("description") or "Vidora Media")
-            duration = api_metadata.get("durationSeconds") if api_metadata else (info.get("duration") or 0)
-            thumbnail = api_metadata.get("thumbnailUrl") if api_metadata else info.get("thumbnail")
-            uploader = api_metadata.get("author") if api_metadata else (info.get("uploader") or info.get("channel") or platform)
-
-            formats_raw = info.get("formats", [])
-            built_formats = []
-            seen_heights = set()
-
-            for f in formats_raw:
-                if f.get("vcodec") != "none" and f.get("url"):
-                    h = f.get("height") or 0
-                    if h > 0 and h not in seen_heights:
-                        seen_heights.add(h)
-                        quality_label = "720p"
-                        if h >= 2160: quality_label = "4K"
-                        elif h >= 1440: quality_label = "2K"
-                        elif h >= 1080: quality_label = "1080p"
-                        elif h >= 720: quality_label = "720p"
-                        elif h >= 480: quality_label = "480p"
-                        else: quality_label = "360p"
-
+                            built_formats.append({
+                                "quality": quality_label,
+                                "downloadUrl": f.get("url"),
+                                "fileSizeBytes": f.get("filesize") or f.get("filesize_approx") or -1,
+                                "mimeType": "video/mp4",
+                                "width": f.get("width") or 0,
+                                "height": h,
+                            })
+                if not built_formats:
+                    direct_url = info.get("url")
+                    if direct_url:
                         built_formats.append({
-                            "quality": quality_label,
-                            "downloadUrl": f.get("url"),
-                            "fileSizeBytes": f.get("filesize") or f.get("filesize_approx") or -1,
+                            "quality": "720p",
+                            "downloadUrl": direct_url,
+                            "fileSizeBytes": info.get("filesize") or -1,
                             "mimeType": "video/mp4",
-                            "width": f.get("width") or 0,
-                            "height": h,
+                            "width": info.get("width") or 1280,
+                            "height": info.get("height") or 720,
                         })
 
-            if not built_formats:
-                direct_url = info.get("url")
-                if direct_url:
-                    built_formats.append({
-                        "quality": "720p",
-                        "downloadUrl": direct_url,
-                        "fileSizeBytes": info.get("filesize") or -1,
-                        "mimeType": "video/mp4",
-                        "width": info.get("width") or 1280,
-                        "height": info.get("height") or 720,
-                    })
-
-            return {
-                "title": title,
-                "author": uploader,
-                "durationSeconds": int(duration),
-                "thumbnailUrl": thumbnail,
-                "sourceDomain": platform,
-                "licenseNote": api_metadata.get("licenseNote") if api_metadata else f"Extracted via yt-dlp ({platform})",
-                "formats": built_formats,
-            }
-
+                title = info.get("title") or info.get("description") or "YouTube Video"
+                description = info.get("description") or ""
+                duration = info.get("duration") or 0
+                thumbnail = info.get("thumbnail")
+                uploader = info.get("uploader") or info.get("channel") or platform
+                api_metadata = {
+                    "title": title,
+                    "description": description,
+                    "author": uploader,
+                    "durationSeconds": int(duration),
+                    "thumbnailUrl": thumbnail,
+                    "sourceDomain": platform,
+                    "licenseNote": f"Extracted via yt-dlp ({platform})"
+                }
     except Exception as e:
-        err_str = str(e)
-        if "Sign in to confirm you're not a bot" in err_str or "Private video" in err_str or "This video is unavailable" in err_str or "Sign in" in err_str:
-            raise HTTPException(status_code=400, detail="YouTube restricts direct extraction for this video or requires sign-in. Please configure YOUTUBE_API_KEY in Render environment variables.")
-        raise HTTPException(status_code=500, detail=f"Extraction failed: {err_str}")
+        ytdl_error_msg = str(e)
+        print(f"[yt-dlp Warning] Extraction failed: {ytdl_error_msg}")
+
+    # If yt-dlp failed or got bot check, use YouTube Data API v3 as primary/fallback official source
+    if (not api_metadata or "Sign in" in str(ytdl_error_msg) or "bot" in str(ytdl_error_msg)) and platform == "YouTube" and video_id:
+        if YOUTUBE_API_KEY:
+            try:
+                api_metadata = resolve_youtube_via_api(video_id)
+            except HTTPException as he:
+                if not api_metadata:
+                    raise he
+            except Exception as e:
+                print(f"[YouTube API Fallback Error] {str(e)}")
+
+    if not api_metadata and not built_formats:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Extraction failed: {ytdl_error_msg or 'Could not resolve video info. Please verify YOUTUBE_API_KEY in Render.'}"
+        )
+
+    title = api_metadata.get("title") if api_metadata else "Vidora Media"
+    description = api_metadata.get("description") if api_metadata else ""
+    duration = api_metadata.get("durationSeconds") if api_metadata else 0
+    thumbnail = api_metadata.get("thumbnailUrl") if api_metadata else None
+    uploader = api_metadata.get("author") if api_metadata else platform
+    license_note = api_metadata.get("licenseNote") if api_metadata else f"Extracted via yt-dlp ({platform})"
+
+    return {
+        "title": title,
+        "description": description,
+        "author": uploader,
+        "durationSeconds": int(duration),
+        "thumbnailUrl": thumbnail,
+        "sourceDomain": platform,
+        "licenseNote": license_note,
+        "formats": built_formats,
+    }
 
 @app.post("/info")
 def get_media_info(req: ResolveRequest):
