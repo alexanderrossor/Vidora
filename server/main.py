@@ -225,6 +225,60 @@ def auth_meta(redirect_uri: Optional[str] = Query(None, description="OAuth redir
         auth_url += f"&config_id={META_LOGIN_CONFIG_ID}"
     return {"auth_url": auth_url}
 
+def check_meta_diagnostics(user_access_token: str) -> Dict[str, Any]:
+    diag = {}
+    try:
+        perm_url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/me/permissions"
+        p_resp = requests.get(perm_url, params={"access_token": user_access_token}, timeout=10)
+        p_data = p_resp.json()
+        diag["permissions"] = [p.get("permission") for p in p_data.get("data", []) if p.get("status") == "granted"]
+    except Exception as e:
+        diag["permissions_error"] = str(e)
+
+    try:
+        if META_APP_ID and META_APP_SECRET:
+            debug_url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/debug_token"
+            d_resp = requests.get(debug_url, params={
+                "input_token": user_access_token,
+                "access_token": f"{META_APP_ID}|{META_APP_SECRET}"
+            }, timeout=10)
+            d_data = d_resp.json()
+            diag["debug_token"] = d_data.get("data", {})
+    except Exception as e:
+        diag["debug_error"] = str(e)
+
+    print(f"[META DIAGNOSTIC] Granted permissions: {diag.get('permissions')}")
+    return diag
+
+def fetch_all_meta_accounts(user_access_token: str) -> List[Dict[str, Any]]:
+    all_accounts = []
+    url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/me/accounts"
+    params = {
+        "access_token": user_access_token,
+        "fields": "id,name,access_token,tasks,instagram_business_account{id,username,name,profile_picture_url}"
+    }
+    try:
+        page_num = 1
+        while url:
+            resp = requests.get(url, params=params if "?" not in url else None, timeout=15)
+            data = resp.json()
+            if "error" in data:
+                err_msg = data['error'].get('message', 'Unknown Graph API error')
+                print(f"[META ERROR] /me/accounts error on page {page_num}: {err_msg}")
+                raise HTTPException(status_code=400, detail=f"Meta Graph API error: {err_msg}")
+            items = data.get("data", [])
+            print(f"[META DIAGNOSTIC] Page {page_num} returned {len(items)} accounts.")
+            all_accounts.extend(items)
+            paging = data.get("paging", {})
+            url = paging.get("next")
+            page_num += 1
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        print(f"[META EXCEPTION] fetch_all_meta_accounts failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch authorized pages: {str(e)}")
+    return all_accounts
+
 @app.get("/auth/meta/callback", response_class=HTMLResponse)
 def auth_meta_callback(
     code: Optional[str] = Query(None),
@@ -266,14 +320,29 @@ def auth_meta_callback(
             raise HTTPException(status_code=400, detail=err_detail)
 
         user_access_token = data["access_token"]
+        diag = check_meta_diagnostics(user_access_token)
+        accounts_list = fetch_all_meta_accounts(user_access_token)
+        accounts_count = len(accounts_list)
 
-        accounts_url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/me/accounts"
-        acc_resp = requests.get(accounts_url, params={
-            "access_token": user_access_token,
-            "fields": "id,name,access_token,picture{url},instagram_business_account{id,username,name,profile_picture_url}"
-        }, timeout=15)
-        acc_data = acc_resp.json()
-        accounts_count = len(acc_data.get("data", []))
+        reauth_url = f"/auth/meta?redirect_uri={META_REDIRECT_URI}"
+
+        if accounts_count == 0:
+            return f"""
+            <html>
+            <head><title>Vidora - No Pages Found</title></head>
+            <body style="font-family: Arial, sans-serif; text-align: center; padding: 40px; background: #0f172a; color: #f8fafc;">
+                <div style="max-width: 500px; margin: 0 auto; background: #1e293b; padding: 35px; border-radius: 20px; box-shadow: 0 4px 25px rgba(0,0,0,0.4);">
+                    <div style="font-size: 48px; margin-bottom: 10px;">⚠️</div>
+                    <h2 style="color: #f59e0b; margin-bottom: 10px;">No Facebook Pages Found (0 found)</h2>
+                    <p style="color: #94a3b8; font-size: 14px; text-align: left;">Authentication was successful, but 0 Facebook Pages were returned by Meta. Granted permissions: <b>{', '.join(diag.get('permissions', []))}</b>.</p>
+                    <p style="color: #94a3b8; font-size: 14px; text-align: left; margin-top: 10px;"><b>Common reasons:</b><br/>1. You did not select your Facebook Pages during the Meta login dialog.<br/>2. Your Facebook Page requires business verification or page management tasks.<br/>3. Your Instagram account is not connected as a Business account to your Page.</p>
+                    <div style="margin-top: 25px;">
+                        <a href="{reauth_url}" style="display: inline-block; background: #28e6b5; color: #0f172a; padding: 12px 24px; border-radius: 12px; font-weight: bold; text-decoration: none;">Volver a autorizar páginas (Re-authorize)</a>
+                    </div>
+                </div>
+            </body>
+            </html>
+            """
 
         return f"""
         <html>
