@@ -255,7 +255,8 @@ def fetch_all_meta_accounts(user_access_token: str) -> List[Dict[str, Any]]:
     url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/me/accounts"
     params = {
         "access_token": user_access_token,
-        "fields": "id,name,access_token,tasks,instagram_business_account{id,username,name,profile_picture_url}"
+        "fields": "id,name,access_token,tasks,instagram_business_account{id,username,name,profile_picture_url}",
+        "limit": "100"
     }
     try:
         page_num = 1
